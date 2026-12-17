@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LEIA LABS | Mini-ERP Control Operativo y Financiero (Demo)</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --primary-dark: #0d3880;
+      --primary-blue: #2382c7;
+      --accent-cyan: #38bdf8;
+      --card-bg: rgba(255, 255, 255, 0.98);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --st-proceso-bg: #fef3c7; --st-proceso-txt: #b45309;
+      --st-terminado-bg: #dcfce7; --st-terminado-txt: #15803d;
+      --st-entregado-bg: #f3e8ff; --st-entregado-txt: #6b21a8;
+      --st-facturado-bg: #dbeafe; --st-facturado-txt: #1e40af;
+      --st-cobrado-bg: #fef9c3; --st-cobrado-txt: #854d0e;
+      --st-anulado-bg: #fee2e2; --st-anulado-txt: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      background-color: #081226;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .app-container {
+      position: relative;
+      z-index: 1;
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 30px 20px 40px 20px;
+      flex: 1;
+      width: 100%;
+    }
+
+    #screenLanding { text-align: center; padding: 30px 10px; animation: fadeIn 0.4s ease; }
+    .landing-title-box { margin-bottom: 45px; }
+    .landing-title-box h1 {
+      font-size: 2.2rem; font-weight: 900; letter-spacing: -0.5px;
+      color: #ffffff; text-transform: uppercase; margin: 0 0 10px 0;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .landing-title-box p { color: #94a3b8; font-size: 1.05rem; font-weight: 600; margin: 0; }
+
+    .demo-banner {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe; padding: 6px 16px; border-radius: 999px;
+      font-size: 0.8rem; font-weight: 700; margin-bottom: 18px;
+    }
+
+    .polaroid-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 30px; max-width: 1150px; margin: 0 auto;
+    }
+
+    .polaroid-card {
+      background: #ffffff; padding: 16px 16px 25px 16px; border-radius: 18px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4); cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+    .polaroid-card:hover { transform: translateY(-10px) scale(1.02); box-shadow: 0 20px 40px rgba(56, 189, 248, 0.25); }
+
+    .photo-box-glow {
+      width: 100%; height: 160px;
+      background: linear-gradient(145deg, #0b224d 0%, #061533 100%);
+      border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; margin-bottom: 18px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .photo-box-glow::before {
+      content: ''; position: absolute; width: 100px; height: 100px;
+      background: rgba(35, 130, 199, 0.55); filter: blur(28px); border-radius: 50%;
+    }
+    .photo-box-glow i, .photo-box-glow svg {
+      position: relative; z-index: 2; color: #ffffff !important; stroke: #ffffff !important;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.8));
+    }
+
+    .polaroid-card h3 { margin: 0 0 8px 0; color: var(--primary-dark); font-size: 1.2rem; font-weight: 800; }
+    .polaroid-card p { margin: 0; color: var(--text-muted); font-size: 0.86rem; line-height: 1.4; }
+    .polaroid-badge {
+      margin-top: 15px; background: #eff6ff; color: var(--primary-blue);
+      padding: 6px 16px; border-radius: 20px; font-weight: 800; font-size: 0.78rem;
+      text-transform: uppercase; display: inline-flex; align-items: center; gap: 6px;
+    }
+
+    #screenModule { display: none; animation: fadeIn 0.4s ease; }
+    .top-bar-module {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 25px; flex-wrap: wrap; gap: 15px;
+    }
+    .btn-back-menu {
+      background: rgba(255, 255, 255, 0.12); color: white;
+      border: 1px solid rgba(255, 255, 255, 0.25); padding: 10px 20px;
+      border-radius: 25px; font-weight: 800; font-size: 0.88rem;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s ease;
+    }
+    .btn-back-menu:hover { background: white; color: var(--primary-dark); }
+
+    .module-card {
+      background: var(--card-bg); border-radius: 18px; padding: 30px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .module-header-title {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 20px; color: var(--primary-dark);
+    }
+    .module-header-title h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .form-group { display: flex; flex-direction: column; position: relative; }
+    .form-group label {
+      font-weight: 700; margin-bottom: 6px; font-size: 0.8rem;
+      color: #334155; text-transform: uppercase;
+    }
+    .form-group input, .form-group textarea, .form-group select {
+      padding: 11px; border: 1px solid #cbd5e1; border-radius: 8px;
+      font-size: 0.92rem; background-color: #ffffff;
+    }
+    .autofill-hint { font-size: 0.72rem; color: var(--primary-blue); font-weight: bold; margin-top: 4px; display: none; }
+
+    .status-container {
+      grid-column: 1 / -1; background: #f8fafc; padding: 20px;
+      border-radius: 12px; border: 1px solid #e2e8f0;
+    }
+    .status-options { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .status-btn-check { display: none; }
+    .status-label {
+      padding: 9px 18px; background-color: #ffffff; border: 2px solid #cbd5e1;
+      border-radius: 25px; font-size: 0.88rem; font-weight: 700; color: #475569;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .status-btn-check:checked + .status-label {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-blue) 100%);
+      color: white; border-color: var(--primary-dark);
+    }
+    .status-btn-check:checked + .status-label svg { color: white !important; stroke: white !important; }
+    .status-btn-check.anulado-check:checked + .status-label {
+      background: linear-gradient(135deg, #b91c1c 0%, #dc2626 100%);
+      color: white; border-color: #991b1b;
+    }
+
+    .btn-action {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-blue) 100%);
+      color: white; border: none; padding: 14px 20px; font-size: 0.95rem;
+      font-weight: 800; border-radius: 8px; cursor: pointer; text-transform: uppercase;
+      box-shadow: 0 4px 12px rgba(13, 56, 128, 0.25);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px; margin-bottom: 25px;
+    }
+    .kpi-card {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px;
+      padding: 16px 18px; position: relative; overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+    .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; }
+    .kpi-real-soles::before, .kpi-real-dolares::before { background: #10b981; }
+    .kpi-proy-soles::before, .kpi-proy-dolares::before { background: #f59e0b; }
+    .kpi-potencial::before { background: #3b82f6; }
+    .kpi-anulado::before { background: #ef4444; }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .kpi-title { font-size: 0.72rem; text-transform: uppercase; font-weight: 800; color: #64748b; letter-spacing: 0.5px; }
+    .kpi-badge-icon { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+    .kpi-real-soles .kpi-badge-icon, .kpi-real-dolares .kpi-badge-icon { background: #d1fae5; color: #047857; }
+    .kpi-proy-soles .kpi-badge-icon, .kpi-proy-dolares .kpi-badge-icon { background: #fef3c7; color: #b45309; }
+    .kpi-potencial .kpi-badge-icon { background: #dbeafe; color: #1e40af; }
+    .kpi-anulado .kpi-badge-icon { background: #fee2e2; color: #991b1b; }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; color: #0f172a; }
+    .kpi-sub { font-size: 0.75rem; color: #64748b; margin-top: 4px; font-weight: 600; }
+
+    .view-switches { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+    .btn-switch {
+      padding: 8px 16px; border-radius: 20px; border: 2px solid #cbd5e1;
+      background: white; font-size: 0.82rem; font-weight: 700; color: #475569;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-switch.active { background: var(--primary-dark); color: white; border-color: var(--primary-dark); }
+    .btn-switch.active svg { color: white !important; stroke: white !important; }
+
+    .btn-pdf {
+      background: linear-gradient(135deg, #0d3880 0%, #1e40af 100%);
+      color: white; padding: 8px 18px; border: none; border-radius: 20px;
+      font-weight: 800; font-size: 0.82rem; cursor: pointer; margin-left: auto;
+      box-shadow: 0 4px 10px rgba(13, 56, 128, 0.2); transition: all 0.2s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-pdf:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(13, 56, 128, 0.3); }
+
+    .filter-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 15px; margin-bottom: 18px;
+    }
+    .filter-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .search-input {
+      padding: 10px 16px; border-radius: 8px; border: 2px solid #cbd5e1;
+      font-size: 0.9rem; width: 100%; max-width: 320px;
+    }
+    .select-month {
+      padding: 9px 16px; font-size: 0.92rem; font-weight: bold;
+      border-radius: 8px; border: 2px solid var(--primary-blue);
+      color: var(--primary-dark); background: white;
+    }
+
+    .table-responsive { overflow-x: auto; border-radius: 10px; border: 1px solid #e2e8f0; max-height: 480px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; background: white; }
+    th {
+      background-color: var(--primary-dark); color: white; padding: 13px 14px;
+      font-weight: 700; text-transform: uppercase; font-size: 0.78rem;
+      position: sticky; top: 0; z-index: 2;
+    }
+    td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+    tr:hover { background-color: #f8fafc; }
+    tr.fila-anulada { background-color: #fef2f2 !important; opacity: 0.6; text-decoration: line-through; }
+    tfoot td {
+      background-color: #0d3880 !important; color: #ffffff !important; font-weight: bold;
+      font-size: 0.90rem; border-top: 2px solid #081226; position: sticky; bottom: 0; z-index: 2;
+    }
+
+    .badge-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .badge-proceso { background: var(--st-proceso-bg); color: var(--st-proceso-txt); }
+    .badge-terminado { background: var(--st-terminado-bg); color: var(--st-terminado-txt); }
+    .badge-entregado { background: var(--st-entregado-bg); color: var(--st-entregado-txt); }
+    .badge-facturado { background: var(--st-facturado-bg); color: var(--st-facturado-txt); }
+    .badge-cobrado { background: var(--st-cobrado-bg); color: var(--st-cobrado-txt); }
+    .badge-anulado { background: var(--st-anulado-bg); color: var(--st-anulado-txt); }
+    .badge-default { background: #f1f5f9; color: #475569; }
+
+    .executive-footer {
+      position: relative; z-index: 2; text-align: center; padding: 22px 20px;
+      color: #94a3b8; font-size: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(8, 18, 38, 0.85); backdrop-filter: blur(8px); margin-top: auto;
+    }
+    .executive-footer strong { color: #e2e8f0; font-weight: 700; }
+    .footer-credits {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; margin-top: 4px; font-size: 0.8rem; color: #64748b;
+    }
+    .footer-dot { width: 6px; height: 6px; background-color: var(--primary-blue); border-radius: 50%; display: inline-block; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="app-container">
+    <div id="screenLanding">
+      <div class="landing-title-box">
+        <div class="demo-banner"><i data-lucide="flask-conical" size="14"></i> MODO DEMO INTERACTIVO — DATOS FICTICIOS</div>
+        <h1 id="brandTitle">CENTRO DE CONTROL Y LOGÍSTICA</h1>
+        <p id="brandSubtitle">Mini-ERP de Inteligencia Comercial, Producción y Proyecciones Financieras</p>
+      </div>
+
+      <div class="polaroid-grid">
+        <div class="polaroid-card" onclick="abrirModulo('mod1')">
+          <div class="photo-box-glow"><i data-lucide="file-plus-2" stroke-width="2.2" size="52"></i></div>
+          <h3>1. Ingresar Orden</h3>
+          <p>Registra nuevas cotizaciones y órdenes de trabajo en el sistema</p>
+          <div class="polaroid-badge">Acceder a Registro <i data-lucide="arrow-right" size="14"></i></div>
+        </div>
+
+        <div class="polaroid-card" onclick="abrirModulo('mod2')">
+          <div class="photo-box-glow"><i data-lucide="refresh-cw" stroke-width="2.2" size="52"></i></div>
+          <h3>2. Cambiar Estado</h3>
+          <p>Actualiza la fase de avance, facturación o anulación de una OT</p>
+          <div class="polaroid-badge">Actualizar Estado <i data-lucide="arrow-right" size="14"></i></div>
+        </div>
+
+        <div class="polaroid-card" onclick="abrirModulo('mod3')">
+          <div class="photo-box-glow"><i data-lucide="clipboard-list" stroke-width="2.2" size="52"></i></div>
+          <h3>3. Resumen de OT</h3>
+          <p>Consulta el semáforo financiero, facturación real vs. proyección</p>
+          <div class="polaroid-badge">Ver Proyecciones <i data-lucide="arrow-right" size="14"></i></div>
+        </div>
+
+        <div class="polaroid-card" onclick="abrirModulo('mod4')">
+          <div class="photo-box-glow"><i data-lucide="bar-chart-3" stroke-width="2.2" size="52"></i></div>
+          <h3>4. Resumen Ejecutivo</h3>
+          <p>Análisis acumulado de ventas y clientes atendidos por RUC</p>
+          <div class="polaroid-badge">Ver Comercial <i data-lucide="arrow-right" size="14"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="screenModule">
+      <div class="top-bar-module">
+        <button class="btn-back-menu" onclick="volverAlMenu()">
+          <i data-lucide="arrow-left" size="16"></i> Volver al Menú Principal
+        </button>
+        <div id="moduleBreadcrumb" style="color:#94a3b8; font-weight:700; font-size:0.95rem; display:flex; align-items:center; gap:8px;"></div>
+      </div>
+
+      <div id="mod1" class="module-content" style="display:none;">
+        <div class="module-card">
+          <div class="module-header-title">
+            <i data-lucide="file-plus-2" size="28" style="color:var(--primary-blue);"></i>
+            <h2>Registrar Nueva Orden de Trabajo</h2>
+          </div>
+          <form id="salesForm">
+            <div class="form-grid">
+              <div class="form-group"><label>Fecha de Orden</label><input type="date" id="fecha" required></div>
+              <div class="form-group"><label>N° Cotización</label><input type="text" id="nroCotizacion" placeholder="Ej. COT26-00105"></div>
+              <div class="form-group">
+                <label>RUC Cliente</label>
+                <input type="text" id="ruc" placeholder="Ej. 20000000001" oninput="buscarAutocompletadoRuc(this.value)">
+                <span id="hintRuc" class="autofill-hint">Cliente autocompletado</span>
+              </div>
+              <div class="form-group">
+                <label>Razón Social / Cliente</label>
+                <input type="text" id="razonSocial" list="listaClientes" placeholder="Nombre de la empresa demo" required oninput="buscarAutocompletadoCliente(this.value)">
+                <datalist id="listaClientes"></datalist>
+                <span id="hintCliente" class="autofill-hint">RUC autocompletado</span>
+              </div>
+              <div class="form-group"><label>N° Orden</label><input type="text" id="nroOrden" placeholder="Ej. OC-9045"></div>
+              <div class="form-group"><label>Orden de Trabajo (OT)</label><input type="text" id="ot" placeholder="Ej. OT-2026-009" required></div>
+              <div class="form-group"><label>Cantidad</label><input type="text" id="cantidad" placeholder="Ej. 02 Pza."></div>
+              <div class="form-group"><label>Importe Neto (S/ PEN)</label><input type="number" step="0.01" id="importeSoles" placeholder="0.00"></div>
+              <div class="form-group"><label>Importe Neto ($ USD)</label><input type="number" step="0.01" id="importeDolares" placeholder="0.00"></div>
+              <div class="form-group" style="grid-column: 1 / -1;"><label>Descripción del Trabajo</label><textarea id="descripcion" rows="2" placeholder="Detalle del servicio industrial..."></textarea></div>
+
+              <div class="status-container">
+                <span style="font-weight: 700; font-size: 0.85rem; color: var(--primary-dark);">Estado Inicial:</span>
+                <div class="status-options">
+                  <input type="checkbox" id="st1" class="status-btn-check estado-check" value="Pendiente" checked>
+                  <label for="st1" class="status-label"><i data-lucide="clock" size="16" style="color:#b45309;"></i> Pendiente</label>
+                  <input type="checkbox" id="st2" class="status-btn-check estado-check" value="Terminado">
+                  <label for="st2" class="status-label"><i data-lucide="check-circle-2" size="16" style="color:#15803d;"></i> Terminado</label>
+                  <input type="checkbox" id="st3" class="status-btn-check estado-check" value="Entregado">
+                  <label for="st3" class="status-label"><i data-lucide="package-check" size="16" style="color:#6b21a8;"></i> Entregado</label>
+                  <input type="checkbox" id="st4" class="status-btn-check estado-check" value="Facturado">
+                  <label for="st4" class="status-label"><i data-lucide="file-check-2" size="16" style="color:#1e40af;"></i> Facturado</label>
+                  <input type="checkbox" id="st5" class="status-btn-check estado-check" value="Cobrado">
+                  <label for="st5" class="status-label"><i data-lucide="circle-dollar-sign" size="16" style="color:#854d0e;"></i> Cobrado</label>
+                  <input type="checkbox" id="st6" class="status-btn-check estado-check anulado-check" value="Anulado">
+                  <label for="st6" class="status-label"><i data-lucide="x-circle" size="16" style="color:#991b1b;"></i> Anulado</label>
+                </div>
+              </div>
+            </div>
+            <button type="submit" class="btn-action" id="btnGuardar" style="width: 100%; margin-top: 20px;">
+              <i data-lucide="save" size="18"></i> Guardar Nueva Orden (Demo)
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div id="mod2" class="module-content" style="display:none;">
+        <div class="module-card">
+          <div class="module-header-title">
+            <i data-lucide="refresh-cw" size="28" style="color:var(--primary-blue);"></i>
+            <h2>Cambiar Estado de una OT Existente</h2>
+          </div>
+          <p style="color:#64748b; margin-bottom:20px;">Ingresa el número de OT (ej. <b>OT-2026-002</b>) y selecciona los nuevos estados.</p>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label style="font-size: 0.88rem; color: var(--primary-dark);">Número de OT:</label>
+            <input type="text" id="updateOtInput" placeholder="Ej. OT-2026-002" style="font-weight: bold; border: 2px solid var(--primary-blue); font-size: 1.05rem;">
+          </div>
+          <div class="status-container" style="background: white;">
+            <span style="font-weight: 700; font-size: 0.85rem; color: var(--primary-dark);">Selecciona los nuevos estados:</span>
+            <div class="status-options">
+              <input type="checkbox" id="up_st1" class="status-btn-check update-check" value="Pendiente">
+              <label for="up_st1" class="status-label"><i data-lucide="clock" size="16" style="color:#b45309;"></i> Pendiente</label>
+              <input type="checkbox" id="up_st2" class="status-btn-check update-check" value="Terminado">
+              <label for="up_st2" class="status-label"><i data-lucide="check-circle-2" size="16" style="color:#15803d;"></i> Terminado</label>
+              <input type="checkbox" id="up_st3" class="status-btn-check update-check" value="Entregado">
+              <label for="up_st3" class="status-label"><i data-lucide="package-check" size="16" style="color:#6b21a8;"></i> Entregado</label>
+              <input type="checkbox" id="up_st4" class="status-btn-check update-check" value="Facturado">
+              <label for="up_st4" class="status-label"><i data-lucide="file-check-2" size="16" style="color:#1e40af;"></i> Facturado</label>
+              <input type="checkbox" id="up_st5" class="status-btn-check update-check" value="Cobrado">
+              <label for="up_st5" class="status-label"><i data-lucide="circle-dollar-sign" size="16" style="color:#854d0e;"></i> Cobrado</label>
+              <input type="checkbox" id="up_st6" class="status-btn-check update-check anulado-check" value="Anulado">
+              <label for="up_st6" class="status-label"><i data-lucide="x-circle" size="16" style="color:#991b1b;"></i> Anulado</label>
+            </div>
+          </div>
+          <button type="button" class="btn-action" id="btnActualizarOT" onclick="actualizarEstadoOT()" style="margin-top: 20px; width: 100%;">
+            <i data-lucide="rotate-cw" size="18"></i> Actualizar Estado en Tiempo Real
+          </button>
+        </div>
+      </div>
+
+      <div id="mod3" class="module-content" style="display:none;">
+        <div class="module-card">
+          <div class="filter-header">
+            <div class="module-header-title" style="margin: 0;">
+              <i data-lucide="clipboard-list" size="28" style="color:var(--primary-blue);"></i>
+              <h2>Detalle General de Órdenes y Proyecciones</h2>
+            </div>
+            <div class="filter-controls">
+              <label style="font-weight: bold; font-size: 0.88rem; color: var(--primary-dark);">Filtrar por Mes:</label>
+              <select id="filtroMes" class="select-month" onchange="aplicarFiltros()">
+                <option value="TODOS">Todo el Año 2026</option>
+                <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+                <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+                <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+                <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+              </select>
+              <input type="text" id="buscarGeneral" class="search-input" placeholder="Buscar por RUC, OT, Cliente o Estado..." onkeyup="filtrarTablaGeneral()">
+            </div>
+          </div>
+
+          <div class="summary-grid">
+            <div class="kpi-card kpi-real-soles">
+              <div class="kpi-top"><span class="kpi-title">Facturado Real (S/.)</span><div class="kpi-badge-icon"><i data-lucide="check-circle-2" size="18"></i></div></div>
+              <div class="kpi-val" id="stripRealSoles">S/ 0.00</div>
+            </div>
+            <div class="kpi-card kpi-real-dolares">
+              <div class="kpi-top"><span class="kpi-title">Facturado Real ($)</span><div class="kpi-badge-icon"><i data-lucide="check-circle-2" size="18"></i></div></div>
+              <div class="kpi-val" id="stripRealDolares">$ 0.00</div>
+            </div>
+            <div class="kpi-card kpi-proy-soles">
+              <div class="kpi-top"><span class="kpi-title">Proyección Pendiente (S/.)</span><div class="kpi-badge-icon"><i data-lucide="clock" size="18"></i></div></div>
+              <div class="kpi-val" id="stripProySoles">S/ 0.00</div>
+            </div>
+            <div class="kpi-card kpi-proy-dolares">
+              <div class="kpi-top"><span class="kpi-title">Proyección Pendiente ($)</span><div class="kpi-badge-icon"><i data-lucide="clock" size="18"></i></div></div>
+              <div class="kpi-val" id="stripProyDolares">$ 0.00</div>
+            </div>
+            <div class="kpi-card kpi-potencial">
+              <div class="kpi-top"><span class="kpi-title">Potencial Total</span><div class="kpi-badge-icon"><i data-lucide="trending-up" size="18"></i></div></div>
+              <div class="kpi-val" id="stripPotSoles">S/ 0.00</div>
+              <div class="kpi-sub" id="stripPotDolares">$ 0.00 USD</div>
+              <div class="kpi-sub">OTs Activas: <span id="stripOtsActivas">0</span></div>
+            </div>
+            <div class="kpi-card kpi-anulado">
+              <div class="kpi-top"><span class="kpi-title">Pérdida por Anulados</span><div class="kpi-badge-icon"><i data-lucide="x-circle" size="18"></i></div></div>
+              <div class="kpi-val" id="stripAnulSoles">S/ 0.00</div>
+              <div class="kpi-sub" id="stripAnulDolares">$ 0.00 USD</div>
+              <div class="kpi-sub">OTs Anuladas: <span id="stripOtsAnuladas">0</span></div>
+            </div>
+          </div>
+
+          <div class="view-switches">
+            <span style="font-size:0.82rem; font-weight:bold; color:var(--primary-dark); align-self:center;">Filtrar Vista:</span>
+            <button class="btn-switch active" id="swAll" onclick="setVistaFiltro('ALL')"><i data-lucide="layers" size="14"></i> Ver Todos</button>
+            <button class="btn-switch" id="swReal" onclick="setVistaFiltro('REAL')"><i data-lucide="check-circle-2" size="14" style="color:#10b981;"></i> Solo Facturados / Cobrados</button>
+            <button class="btn-switch" id="swProy" onclick="setVistaFiltro('PROY')"><i data-lucide="clock" size="14" style="color:#f59e0b;"></i> Solo Pendientes / Proyección</button>
+            <button class="btn-switch" id="swAnul" onclick="setVistaFiltro('ANUL')"><i data-lucide="x-circle" size="14" style="color:#ef4444;"></i> Solo Anulados</button>
+            <button onclick="descargarPDFReporte()" class="btn-pdf"><i data-lucide="file-down" size="16"></i> Descargar Reporte PDF</button>
+          </div>
+
+          <div class="table-responsive">
+            <table id="tablaGeneralReporte">
+              <thead>
+                <tr>
+                  <th>Fecha</th><th>Cotización</th><th>RUC</th><th>Cliente / Razón Social</th>
+                  <th>OT</th><th>Descripción</th><th style="text-align: right;">Soles CON IGV (S/.)</th>
+                  <th style="text-align: right;">Dólares CON IGV ($)</th><th style="text-align: center;">Estado(s)</th>
+                </tr>
+              </thead>
+              <tbody id="tablaCuerpo"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="6" style="text-align: right; text-transform: uppercase;">Total Filtrado (Con IGV):</td>
+                  <td id="totalFiltradoSoles" style="text-align: right;">S/ 0.00</td>
+                  <td id="totalFiltradoDolares" style="text-align: right;">$ 0.00</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="mod4" class="module-content" style="display:none;">
+        <div class="module-card">
+          <div class="filter-header">
+            <div class="module-header-title" style="margin: 0;">
+              <i data-lucide="bar-chart-3" size="28" style="color:var(--primary-blue);"></i>
+              <h2>Resumen Ejecutivo Comercial por Cliente</h2>
+            </div>
+            <div class="filter-controls" style="width: 100%;">
+              <label style="font-weight: bold; font-size: 0.88rem; color: var(--primary-dark);">Mes Comercial:</label>
+              <select id="filtroMesComercial" class="select-month" onchange="aplicarFiltrosComercial()">
+                <option value="TODOS">Todo el Año 2026</option>
+                <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+                <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+                <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+                <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+              </select>
+              <input type="text" id="buscarCliente" class="search-input" placeholder="Filtrar por Cliente o RUC..." onkeyup="filtrarClientesTabla()">
+              <button onclick="descargarPDFComercial()" class="btn-pdf" style="margin-left: auto;"><i data-lucide="file-down" size="16"></i> Descargar PDF Comercial</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table id="tablaResumenClientesReporte">
+              <thead>
+                <tr>
+                  <th>Cliente / Razón Social</th>
+                  <th style="text-align: center;">Cant. OTs Activas</th>
+                  <th style="text-align: right;">Suma IMPORTE S/.</th>
+                  <th style="text-align: right;">S/ CON IGV</th>
+                  <th style="text-align: right;">Suma IMPORTE $</th>
+                  <th style="text-align: right;">$ CON IGV</th>
+                </tr>
+              </thead>
+              <tbody id="tablaResumenClientes"></tbody>
+              <tfoot>
+                <tr>
+                  <td style="text-align: right; text-transform: uppercase;">Total Acumulado:</td>
+                  <td id="totalComercialCount" style="text-align: center;">0</td>
+                  <td id="totalComercialSoles" style="text-align: right;">S/ 0.00</td>
+                  <td id="totalComercialSolesIgv" style="text-align: right;">S/ 0.00</td>
+                  <td id="totalComercialDolares" style="text-align: right;">$ 0.00</td>
+                  <td id="totalComercialDolaresIgv" style="text-align: right;">$ 0.00</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="executive-footer">
+    <div>© 2026 <strong id="footerBrand">LEIA LABS</strong> — Plataforma Modular Mini-ERP (Versión Demo).</div>
+    <div class="footer-credits">
+      <span>Arquitectura & Desarrollo por <strong>Annel Cajo Vargas</strong></span>
+      <span class="footer-dot"></span>
+      <span>Sistemas & Transformación Digital</span>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    const CONFIG_EMPRESA = {
+      nombre: "LEIA LABS",
+      tituloLanding: "CENTRO DE CONTROL Y LOGÍSTICA — LEIA LABS",
+      subtituloLanding: "Demo Interactiva Mini-ERP | Gestión de OTs y Proyecciones Financieras",
+      modoDemo: true,
+      scriptUrl: "https://script.google.com/macros/s/REEMPLAZAR_CON_TU_DEPLOYMENT_ID/exec"
+    };
+
+    let datasetGlobal = [
+      ["Fecha", "Cotizacion", "RUC", "Cliente", "Orden", "OT", "Cant", "Descripcion", "Soles", "", "Dolares", "", "Estado"],
+      ["2026-10-12", "COT26-00101", "20000000001", "MINERA DEL SUR DEMO S.A.C.", "OC-8801", "OT-2026-001", "02 Pza.", "Mantenimiento preventivo de faja transportadora", 18500, "", 0, "", "Facturado | Cobrado"],
+      ["2026-10-25", "COT26-00102", "20000000002", "CONSTRUCTORA ANDINA DEMO E.I.R.L.", "OC-8815", "OT-2026-002", "01 Glb.", "Fabricación de estructura metálica para tolva", 0, "", 6200, "", "Pendiente"],
+      ["2026-11-04", "COT26-00103", "20000000003", "METALMECÁNICA PACÍFICO DEMO S.A.", "OC-8840", "OT-2026-003", "04 Pza.", "Torneado de ejes de alta resistencia en acero", 9400, "", 0, "", "Terminado | Entregado"],
+      ["2026-11-18", "COT26-00104", "20000000001", "MINERA DEL SUR DEMO S.A.C.", "OC-8892", "OT-2026-004", "01 Glb.", "Reparación de bomba centrífuga industrial", 0, "", 4800, "", "Facturado"],
+      ["2026-12-02", "COT26-00105", "20000000004", "SERVICIOS INDUSTRIALES NORTE DEMO S.A.C.", "OC-8910", "OT-2026-005", "06 Pza.", "Soldadura especializada en chasis de volquete", 7200, "", 0, "", "Anulado"],
+      ["2026-12-10", "COT26-00106", "20000000002", "CONSTRUCTORA ANDINA DEMO E.I.R.L.", "OC-8933", "OT-2026-006", "02 Glb.", "Alineamiento láser y calibración de rodillos", 14200, "", 0, "", "Pendiente"]
+    ];
+
+    let mapaClientesRuc = {};
+    let mapaNombreRuc = {};
+    let filtroEstadoVista = 'ALL';
+
+    window.onload = function() {
+      document.getElementById('brandTitle').innerText = CONFIG_EMPRESA.tituloLanding;
+      document.getElementById('brandSubtitle').innerText = CONFIG_EMPRESA.subtituloLanding;
+      document.getElementById('footerBrand').innerText = CONFIG_EMPRESA.nombre;
+      document.getElementById('fecha').valueAsDate = new Date();
+      cargarRegistros();
+      initInteractiveBackground();
+      setTimeout(() => lucide.createIcons(), 100);
+    };
+
+    function abrirModulo(modId) {
+      document.getElementById('screenLanding').style.display = 'none';
+      document.getElementById('screenModule').style.display = 'block';
+      document.querySelectorAll('.module-content').forEach(m => m.style.display = 'none');
+      document.getElementById(modId).style.display = 'block';
+
+      const configModulos = {
+        'mod1': { icon: 'file-plus-2', text: 'Módulo 1: Registrar Nueva Orden de Trabajo' },
+        'mod2': { icon: 'refresh-cw', text: 'Módulo 2: Cambiar Estado de OT Existente' },
+        'mod3': { icon: 'clipboard-list', text: 'Módulo 3: Detalle General y Proyecciones' },
+        'mod4': { icon: 'bar-chart-3', text: 'Módulo 4: Resumen Ejecutivo Comercial' }
+      };
+      const modInfo = configModulos[modId];
+      if (modInfo) {
+        document.getElementById('moduleBreadcrumb').innerHTML = `<i data-lucide="${modInfo.icon}" size="18"></i><span>${modInfo.text}</span>`;
+      }
+      setTimeout(() => lucide.createIcons(), 50);
+    }
+
+    function volverAlMenu() {
+      document.getElementById('screenModule').style.display = 'none';
+      document.getElementById('screenLanding').style.display = 'block';
+      setTimeout(() => lucide.createIcons(), 50);
+    }
+
+    function limpiarMonto(val) {
+      if (!val) return 0;
+      if (typeof val === 'number') return val;
+      return parseFloat(val.toString().replace(/[^0-9.-]/g, '')) || 0;
+    }
+
+    function buscarAutocompletadoRuc(rucValor) {
+      const rucLimpio = rucValor.toString().trim();
+      const inputCliente = document.getElementById('razonSocial');
+      const hintRuc = document.getElementById('hintRuc');
+      if (mapaClientesRuc[rucLimpio]) {
+        inputCliente.value = mapaClientesRuc[rucLimpio];
+        hintRuc.innerText = "Cliente detectado de la Base de Datos";
+        hintRuc.style.display = 'block';
+      } else {
+        hintRuc.style.display = 'none';
+      }
+    }
+
+    function buscarAutocompletadoCliente(nombreValor) {
+      const nombreLimpio = nombreValor.toString().trim().toUpperCase();
+      const inputRuc = document.getElementById('ruc');
+      const hintCliente = document.getElementById('hintCliente');
+      if (mapaNombreRuc[nombreLimpio]) {
+        inputRuc.value = mapaNombreRuc[nombreLimpio];
+        hintCliente.style.display = 'block';
+      } else {
+        hintCliente.style.display = 'none';
+      }
+    }
+
+    function poblarDatalistClientes() {
+      const datalist = document.getElementById('listaClientes');
+      if (!datalist) return;
+      datalist.innerHTML = '';
+      Object.keys(mapaNombreRuc).forEach(nombre => {
+        const option = document.createElement('option');
+        option.value = nombre;
+        datalist.appendChild(option);
+      });
+    }
+
+    function actualizarEstadoOT() {
+      const ot = document.getElementById('updateOtInput').value.trim();
+      const nuevosEstados = Array.from(document.querySelectorAll('.update-check:checked')).map(cb => cb.value).join(' | ');
+      if (!ot || !nuevosEstados) { alert("Ingresa el número de OT y marca al menos un estado."); return; }
+
+      if (CONFIG_EMPRESA.modoDemo) {
+        let encontrada = false;
+        for (let i = 1; i < datasetGlobal.length; i++) {
+          if ((datasetGlobal[i][5] || '').toString().trim().toUpperCase() === ot.toUpperCase()) {
+            datasetGlobal[i][12] = nuevosEstados;
+            encontrada = true;
+          }
+        }
+        if (encontrada) {
+          alert(`Estado de la OT ${ot} actualizado a "${nuevosEstados}".`);
+          document.getElementById('updateOtInput').value = '';
+          document.querySelectorAll('.update-check').forEach(cb => cb.checked = false);
+          cargarRegistros();
+        } else {
+          alert(`No se encontró la OT "${ot}". Prueba con OT-2026-002.`);
+        }
+        return;
+      }
+
+      fetch(CONFIG_EMPRESA.scriptUrl, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "updateStatus", ot, nuevoEstado: nuevosEstados })
+      }).then(() => {
+        alert("Estado actualizado en Google Sheets.");
+        setTimeout(cargarRegistros, 1200);
+      });
+    }
+
+    document.getElementById('salesForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const estados = Array.from(document.querySelectorAll('.estado-check:checked')).map(cb => cb.value).join(' | ');
+      const nuevaFila = [
+        document.getElementById('fecha').value,
+        document.getElementById('nroCotizacion').value || '-',
+        document.getElementById('ruc').value || '-',
+        document.getElementById('razonSocial').value.toUpperCase(),
+        document.getElementById('nroOrden').value || '-',
+        document.getElementById('ot').value,
+        document.getElementById('cantidad').value || '-',
+        document.getElementById('descripcion').value || '-',
+        parseFloat(document.getElementById('importeSoles').value) || 0,
+        "",
+        parseFloat(document.getElementById('importeDolares').value) || 0,
+        "",
+        estados || "Pendiente"
+      ];
+
+      if (CONFIG_EMPRESA.modoDemo) {
+        datasetGlobal.push(nuevaFila);
+        alert('Nueva Orden de Trabajo agregada.');
+        document.getElementById('salesForm').reset();
+        document.getElementById('fecha').valueAsDate = new Date();
+        cargarRegistros();
+        return;
+      }
+
+      fetch(CONFIG_EMPRESA.scriptUrl, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fecha: nuevaFila[0], nroCotizacion: nuevaFila[1], ruc: nuevaFila[2],
+          razonSocial: nuevaFila[3], nroOrden: nuevaFila[4], ot: nuevaFila[5],
+          cantidad: nuevaFila[6], descripcion: nuevaFila[7],
+          importeSoles: nuevaFila[8], importeDolares: nuevaFila[10], estados: nuevaFila[12]
+        })
+      }).then(() => {
+        alert('Orden guardada en Google Sheets.');
+        document.getElementById('salesForm').reset();
+        setTimeout(cargarRegistros, 1200);
+      });
+    });
+
+    function cargarRegistros() {
+      const procesar = (data) => {
+        mapaClientesRuc = {}; mapaNombreRuc = {};
+        for (let i = 1; i < data.length; i++) {
+          const ruc = (data[i][2] || '').toString().trim();
+          const cliente = (data[i][3] || '').toString().trim().toUpperCase();
+          if (ruc && cliente && ruc !== '-' && ruc !== 'N/A') {
+            mapaClientesRuc[ruc] = cliente;
+            mapaNombreRuc[cliente] = ruc;
+          }
+        }
+        poblarDatalistClientes();
+        aplicarFiltros();
+        aplicarFiltrosComercial();
+      };
+
+      if (CONFIG_EMPRESA.modoDemo) {
+        procesar(datasetGlobal);
+      } else {
+        fetch(CONFIG_EMPRESA.scriptUrl).then(res => res.json()).then(data => {
+          datasetGlobal = data;
+          procesar(data);
+        });
+      }
+    }
+
+    function renderBadges(estadoTexto) {
+      if (!estadoTexto) return '<span class="badge badge-default">Sin Estado</span>';
+      const partes = estadoTexto.split('|').map(s => s.trim());
+      let html = '<div class="badge-group">';
+      partes.forEach(st => {
+        let clase = 'badge-default', iconName = 'info';
+        if (st.includes('Proceso') || st.includes('Pendiente')) { clase = 'badge-proceso'; iconName = 'clock'; }
+        else if (st.includes('Terminado')) { clase = 'badge-terminado'; iconName = 'check-circle-2'; }
+        else if (st.includes('Entregado')) { clase = 'badge-entregado'; iconName = 'package-check'; }
+        else if (st.includes('Facturado')) { clase = 'badge-facturado'; iconName = 'file-check-2'; }
+        else if (st.includes('Cobrado')) { clase = 'badge-cobrado'; iconName = 'circle-dollar-sign'; }
+        else if (st.includes('Anulado')) { clase = 'badge-anulado'; iconName = 'x-circle'; }
+        html += `<span class="badge ${clase}"><i data-lucide="${iconName}" size="12"></i> ${st}</span>`;
+      });
+      return html + '</div>';
+    }
+
+    function setVistaFiltro(tipo) {
+      filtroEstadoVista = tipo;
+      document.querySelectorAll('.btn-switch').forEach(b => b.classList.remove('active'));
+      if (tipo === 'ALL') document.getElementById('swAll').classList.add('active');
+      if (tipo === 'REAL') document.getElementById('swReal').classList.add('active');
+      if (tipo === 'PROY') document.getElementById('swProy').classList.add('active');
+      if (tipo === 'ANUL') document.getElementById('swAnul').classList.add('active');
+      filtrarTablaGeneral();
+    }
+
+    function aplicarFiltros() {
+      const mesSeleccionado = document.getElementById('filtroMes').value;
+      const tbody = document.getElementById('tablaCuerpo');
+      tbody.innerHTML = '';
+      let realSoles = 0, realDolares = 0, proySoles = 0, proyDolares = 0, anulSoles = 0, anulDolares = 0, otsActivas = 0, otsAnuladas = 0;
+
+      for (let i = 1; i < datasetGlobal.length; i++) {
+        const fila = datasetGlobal[i];
+        if (!fila[0]) continue;
+        const fechaObj = new Date(fila[0]);
+        if (mesSeleccionado !== "TODOS" && parseInt(mesSeleccionado) !== fechaObj.getMonth()) continue;
+
+        const ruc = (fila[2] || '').toString().trim();
+        const cliente = (fila[3] || 'S/N - Varios').trim();
+        const soles = limpiarMonto(fila[8]) * 1.18;
+        const dolares = limpiarMonto(fila[10]) * 1.18;
+        const estadoTexto = (fila[12] || '').toString();
+        const esAnulado = estadoTexto.includes('Anulado');
+        const esFacturado = (estadoTexto.includes('Facturado') || estadoTexto.includes('Cobrado'));
+
+        if (esAnulado) { otsAnuladas++; anulSoles += soles; anulDolares += dolares; }
+        else { otsActivas++; if (esFacturado) { realSoles += soles; realDolares += dolares; } else { proySoles += soles; proyDolares += dolares; } }
+
+        const tr = document.createElement('tr');
+        tr.className = `fila-general ${esAnulado ? 'fila-anulada' : ''}`;
+        tr.dataset.soles = soles; tr.dataset.dolares = dolares;
+        tr.dataset.anulado = esAnulado ? '1' : '0';
+        tr.dataset.facturado = (esFacturado && !esAnulado) ? '1' : '0';
+        tr.innerHTML = `
+          <td>${fechaObj.toLocaleDateString()}</td>
+          <td>${fila[1] || '-'}</td>
+          <td><code>${ruc || '-'}</code></td>
+          <td><strong>${cliente}</strong></td>
+          <td><strong>${fila[5] || '-'}</strong></td>
+          <td>${fila[7] || '-'}</td>
+          <td style="text-align: right;">${soles > 0 ? 'S/ ' + soles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-'}</td>
+          <td style="text-align: right;">${dolares > 0 ? '$ ' + dolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-'}</td>
+          <td style="text-align: center;">${renderBadges(estadoTexto)}</td>`;
+        tbody.appendChild(tr);
+      }
+
+      document.getElementById('stripRealSoles').innerText = 'S/ ' + realSoles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripRealDolares').innerText = '$ ' + realDolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripProySoles').innerText = 'S/ ' + proySoles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripProyDolares').innerText = '$ ' + proyDolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripPotSoles').innerText = 'S/ ' + (realSoles + proySoles).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripPotDolares').innerText = '$ ' + (realDolares + proyDolares).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
+      document.getElementById('stripOtsActivas').innerText = otsActivas;
+      document.getElementById('stripAnulSoles').innerText = 'S/ ' + anulSoles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('stripAnulDolares').innerText = '$ ' + anulDolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' USD';
+      document.getElementById('stripOtsAnuladas').innerText = otsAnuladas;
+
+      filtrarTablaGeneral();
+      setTimeout(() => lucide.createIcons(), 50);
+    }
+
+    function aplicarFiltrosComercial() {
+      const mesSeleccionado = document.getElementById('filtroMesComercial').value;
+      let clientesMap = {};
+      for (let i = 1; i < datasetGlobal.length; i++) {
+        const fila = datasetGlobal[i];
+        if (!fila[0]) continue;
+        const fechaObj = new Date(fila[0]);
+        if (mesSeleccionado !== "TODOS" && parseInt(mesSeleccionado) !== fechaObj.getMonth()) continue;
+        if ((fila[12] || '').toString().includes('Anulado')) continue;
+
+        const ruc = (fila[2] || '').toString().trim();
+        const cliente = (fila[3] || 'S/N - Varios').trim();
+        if (!clientesMap[cliente]) clientesMap[cliente] = { ruc, count: 0, soles: 0, dolares: 0 };
+        clientesMap[cliente].count += 1;
+        clientesMap[cliente].soles += limpiarMonto(fila[8]);
+        clientesMap[cliente].dolares += limpiarMonto(fila[10]);
+      }
+      renderTablaClientes(clientesMap);
+      filtrarClientesTabla();
+    }
+
+    function renderTablaClientes(clientesMap) {
+      const tbody = document.getElementById('tablaResumenClientes');
+      tbody.innerHTML = '';
+      const lista = Object.keys(clientesMap).sort((a,b) => clientesMap[b].soles - clientesMap[a].soles);
+      if (lista.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No hay registros activos en este período.</td></tr>';
+        return;
+      }
+      lista.forEach(cliente => {
+        const item = clientesMap[cliente];
+        const tr = document.createElement('tr');
+        tr.className = 'fila-cliente';
+        tr.dataset.soles = item.soles; tr.dataset.dolares = item.dolares; tr.dataset.count = item.count;
+        tr.innerHTML = `
+          <td><strong>${cliente}</strong> ${item.ruc ? '<br><small style="color:#64748b;">RUC: '+item.ruc+'</small>' : ''}</td>
+          <td style="text-align: center;">${item.count}</td>
+          <td style="text-align: right;">${item.soles > 0 ? 'S/ ' + item.soles.toLocaleString('es-PE', {minimumFractionDigits: 2}) : '-'}</td>
+          <td style="text-align: right;">${item.soles > 0 ? 'S/ ' + (item.soles * 1.18).toLocaleString('es-PE', {minimumFractionDigits: 2}) : '-'}</td>
+          <td style="text-align: right;">${item.dolares > 0 ? '$ ' + item.dolares.toLocaleString('en-US', {minimumFractionDigits: 2}) : '-'}</td>
+          <td style="text-align: right;">${item.dolares > 0 ? '$ ' + (item.dolares * 1.18).toLocaleString('en-US', {minimumFractionDigits: 2}) : '-'}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filtrarClientesTabla() {
+      const q = document.getElementById('buscarCliente').value.toLowerCase();
+      let totCount = 0, totSoles = 0, totDolares = 0;
+      document.querySelectorAll('.fila-cliente').forEach(f => {
+        if (f.innerText.toLowerCase().includes(q)) {
+          f.style.display = '';
+          totCount += parseInt(f.dataset.count) || 0;
+          totSoles += parseFloat(f.dataset.soles) || 0;
+          totDolares += parseFloat(f.dataset.dolares) || 0;
+        } else f.style.display = 'none';
+      });
+      document.getElementById('totalComercialCount').innerText = totCount;
+      document.getElementById('totalComercialSoles').innerText = 'S/ ' + totSoles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('totalComercialSolesIgv').innerText = 'S/ ' + (totSoles * 1.18).toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('totalComercialDolares').innerText = '$ ' + totDolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('totalComercialDolaresIgv').innerText = '$ ' + (totDolares * 1.18).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    function filtrarTablaGeneral() {
+      const q = document.getElementById('buscarGeneral').value.toLowerCase();
+      let sumaSoles = 0, sumaDolares = 0;
+      document.querySelectorAll('.fila-general').forEach(f => {
+        const esAnulado = f.dataset.anulado === '1', esFacturado = f.dataset.facturado === '1';
+        let ok = true;
+        if (filtroEstadoVista === 'REAL' && (!esFacturado || esAnulado)) ok = false;
+        if (filtroEstadoVista === 'PROY' && (esFacturado || esAnulado)) ok = false;
+        if (filtroEstadoVista === 'ANUL' && !esAnulado) ok = false;
+        if (f.innerText.toLowerCase().includes(q) && ok) {
+          f.style.display = '';
+          sumaSoles += parseFloat(f.dataset.soles) || 0;
+          sumaDolares += parseFloat(f.dataset.dolares) || 0;
+        } else f.style.display = 'none';
+      });
+      document.getElementById('totalFiltradoSoles').innerText = 'S/ ' + sumaSoles.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      document.getElementById('totalFiltradoDolares').innerText = '$ ' + sumaDolares.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    function descargarPDFReporte() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape');
+      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(13, 56, 128);
+      doc.text(`${CONFIG_EMPRESA.nombre} — Reporte General de Ordenes`, 14, 15);
+      doc.autoTable({ html: '#tablaGeneralReporte', startY: 24, theme: 'grid', styles: { fontSize: 7.5 }, headStyles: { fillColor: [13, 56, 128] }, footStyles: { fillColor: [13, 56, 128] } });
+      doc.save(`Reporte_${CONFIG_EMPRESA.nombre.replace(/\s+/g,'_')}_Ordenes.pdf`);
+    }
+
+    function descargarPDFComercial() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape');
+      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(13, 56, 128);
+      doc.text(`${CONFIG_EMPRESA.nombre} — Resumen Ejecutivo Comercial`, 14, 15);
+      doc.autoTable({ html: '#tablaResumenClientesReporte', startY: 24, theme: 'grid', styles: { fontSize: 8 }, headStyles: { fillColor: [13, 56, 128] }, footStyles: { fillColor: [13, 56, 128] } });
+      doc.save(`Reporte_${CONFIG_EMPRESA.nombre.replace(/\s+/g,'_')}_Comercial.pdf`);
+    }
+
+    function initInteractiveBackground() {
+      const canvas = document.getElementById('bg-canvas'), ctx = canvas.getContext('2d');
+      let particles = [];
+      const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+      window.addEventListener('resize', resize); resize();
+      for (let i = 0; i < 40; i++) particles.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6 });
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p, i) => {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+          if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(35, 130, 199, 0.4)'; ctx.fill();
+          for (let j = i + 1; j < particles.length; j++) {
+            const dist = Math.hypot(p.x - particles[j].x, p.y - particles[j].y);
+            if (dist < 130) {
+              ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(particles[j].x, particles[j].y);
+              ctx.strokeStyle = `rgba(35, 130, 199, ${0.15 - dist/1300})`; ctx.lineWidth = 0.8; ctx.stroke();
+            }
+          }
+        });
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+  </script>
+</body>
+</html>
